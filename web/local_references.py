@@ -25,6 +25,14 @@ def _words(text):
     return [w for w in _WORD.findall(text.lower()) if w not in _STOP]
 
 
+def _looks_like_id(name, num):
+    """True when the leading number of a file name is an arXiv id ("1706.03762.pdf"), a DOI
+    prefix ("10.5555_x.pdf") or a year ("2017_x.pdf"), not a bibliography number."""
+    if len(num) >= 4:
+        return True
+    return re.match(r"^\s*" + re.escape(num) + r"\.\d", name or "") is not None
+
+
 def number_from_filename(name):
     """The reference number a file name gives, or None."""
     m = _NAME_NUMBER.match(name or "")
@@ -78,10 +86,12 @@ def match_uploaded_references(parsed_refs, uploads, head_chars=4000):
     for fname, text in uploads:
         key = None
         num = number_from_filename(fname)
-        if num:
+        if num and not _looks_like_id(fname, num):
             if num in parsed_refs and text:
                 key = num
         elif text:
+            # the leading number is an arXiv id, a year or a DOI prefix, not a bibliography
+            # number: match by the title in the file's opening text instead
             head = _words(text[:head_chars])
             candidates = [k for k, info in parsed_refs.items()
                           if any(_title_score(t, head) == 1.0
