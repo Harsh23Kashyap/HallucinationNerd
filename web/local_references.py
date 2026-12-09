@@ -39,14 +39,19 @@ def number_from_filename(name):
     return (m.group(1) or m.group(2)) if m else None
 
 
-def _title_score(title, head_words):
-    """Share of the title's words found, in order, as one run in the file's opening text."""
+def _title_score(title, head_words, max_start=None):
+    """Share of the title's words found, in order, as one run in the file's opening text.
+
+    max_start limits where the run may begin: a paper's title is on its first page, so a run
+    starting deeper in the text (a references list quoting the title) does not count."""
     t = _words(title)
     if len(t) < 3:
         return 0.0
     n, k = len(head_words), len(t)
     best = 0
     for i in range(n):
+        if max_start is not None and i >= max_start:
+            break
         if head_words[i] != t[0]:
             continue
         run = 0
@@ -86,15 +91,16 @@ def match_uploaded_references(parsed_refs, uploads, head_chars=4000):
     for fname, text in uploads:
         key = None
         num = number_from_filename(fname)
-        if num and not _looks_like_id(fname, num):
-            if num in parsed_refs and text:
-                key = num
-        elif text:
+        if num and num in parsed_refs and text:
+            # an existing bibliography entry wins, however long the number: bibliographies can
+            # pass 1000 entries, so a long leading number is not always an arXiv id
+            key = num
+        elif text and (num is None or _looks_like_id(fname, num)):
             # the leading number is an arXiv id, a year or a DOI prefix, not a bibliography
-            # number: match by the title in the file's opening text instead
+            # number: match by the title at the start of the file's text instead
             head = _words(text[:head_chars])
             candidates = [k for k, info in parsed_refs.items()
-                          if any(_title_score(t, head) == 1.0
+                          if any(_title_score(t, head, max_start=50) == 1.0
                                  for t in candidate_titles(info))]
             if len(candidates) == 1:
                 key = candidates[0]
