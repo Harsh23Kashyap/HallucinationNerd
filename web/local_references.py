@@ -4,7 +4,9 @@ Used when the reviewer supplies the cited papers themselves, so their text does 
 fetched online. A file is matched to a bibliography entry by, in order:
 
 1. a number in its file name: "3.pdf", "[3] Smith 2020.pdf", "ref3.pdf", "ref_3.txt";
-2. the entry's title appearing, word for word, in the opening text of the file. The title is
+2. the entry's title appearing, word for word, near the start of the file (its run must
+   begin within the first 60 content words, so a title merely mentioned in later prose
+   does not match). The title is
    the parsed one or, when that is poor (short forms like "Smith et al. Title. Venue 2020."),
    the first piece of the raw entry that is neither the author list nor the venue.
 
@@ -25,6 +27,26 @@ def _words(text):
     return [w for w in _WORD.findall(text.lower()) if w not in _STOP]
 
 
+# A title run must start within this many content words: enough for licence
+# lines, journal/arXiv headers and author blocks printed above a title, but a
+# title only mentioned in the body prose of another paper does not match.
+_TITLE_START_WORDS = 60
+
+
+def _looks_like_id(name, num, parsed_refs=()):
+    """True when the leading number of a file name is an arXiv id ("1706.03762.pdf"), a DOI
+    prefix ("10.5555_x.pdf") or a year ("2017_x.pdf"), not a bibliography number.
+
+    A plain four-or-more-digit number that IS a bibliography entry (a reference
+    list with 1000+ entries, "1000.pdf") is a number, not an id; the dotted
+    arXiv/DOI form stays an id even then, since "1706.03762.pdf" cannot be
+    entry 1706's plain numbered name.
+    """
+    if re.match(r"^\s*" + re.escape(num) + r"\.\d", name or "") is not None:
+        return True
+    return len(num) >= 4 and num not in parsed_refs
+
+
 def number_from_filename(name):
     """The reference number a file name gives, or None."""
     m = _NAME_NUMBER.match(name or "")
@@ -38,7 +60,7 @@ def _title_score(title, head_words):
         return 0.0
     n, k = len(head_words), len(t)
     best = 0
-    for i in range(n):
+    for i in range(min(n, _TITLE_START_WORDS)):
         if head_words[i] != t[0]:
             continue
         run = 0
@@ -78,10 +100,12 @@ def match_uploaded_references(parsed_refs, uploads, head_chars=4000):
     for fname, text in uploads:
         key = None
         num = number_from_filename(fname)
-        if num:
+        if num and not _looks_like_id(fname, num, parsed_refs):
             if num in parsed_refs and text:
                 key = num
         elif text:
+            # the leading number is an arXiv id, a year or a DOI prefix, not a bibliography
+            # number: match by the title in the file's opening text instead
             head = _words(text[:head_chars])
             candidates = [k for k, info in parsed_refs.items()
                           if any(_title_score(t, head) == 1.0

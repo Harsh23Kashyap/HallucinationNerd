@@ -90,7 +90,9 @@ In private mode the document's text stays on this computer:
 To look nothing up online at all, also set `HVE_OFFLINE=1` and give the tool the cited papers
 yourself. On the web page, add them under "Reference files". Each file is matched to a
 bibliography entry by a number in its name (`3.pdf`, `[3] Smith.pdf`, `ref3.pdf`) or, for an
-unnumbered file, by finding the full entry title at the start of the file. A reference with no file is
+unnumbered file (or one named with an arXiv id, DOI prefix or year, such as
+`1706.03762.pdf`), by finding the full entry title near the start of the file. A plain number
+that is an actual bibliography entry wins as a number, even at 1000 or above. A reference with no file is
 reported as not checked. Duplicate files for one entry and ambiguous titles are left unmatched.
 Offline mode skips the optional NLI pre-filter so it cannot download model weights, and uses
 system fonts on Home and About. Without `HVE_OFFLINE`, uploaded files are used first and the other
