@@ -84,3 +84,28 @@ def test_unmatched_nothing_uploaded():
 def test_small_unknown_number_is_not_reassigned_by_title():
     matched, _, unmatched = match_uploaded_references(REFS, [("99.pdf", ATT)])
     assert matched == {} and unmatched == ["99.pdf"]
+
+
+def test_bibliography_number_at_or_above_1000_still_wins():
+    refs = dict(REFS, **{"1000": {"title": "Some Thousandth Reference Title", "raw": ""},
+                         "1706": {"title": "Another Reference Entirely Here", "raw": ""}})
+    matched, names, unmatched = match_uploaded_references(refs, [("1000.pdf", ATT)])
+    assert matched == {"1000": ATT} and unmatched == []
+    # but the dotted arXiv form is still an id, not entry 1706
+    matched, names, unmatched = match_uploaded_references(refs, [("1706.03762.pdf", ATT)])
+    assert matched == {"1": ATT} and unmatched == []
+
+
+def test_title_after_header_lines_still_matches():
+    head = "Proceedings of the Example Conference volume twelve pages one to nine\n" + ATT
+    matched, _, unmatched = match_uploaded_references(REFS, [("1706.03762.pdf", head)])
+    assert matched == {"1": head} and unmatched == []
+
+
+def test_title_only_mentioned_in_later_prose_does_not_match():
+    prose = " ".join(["filler"] * 100) + " we build on Attention Is All You Need throughout"
+    matched, _, unmatched = match_uploaded_references(REFS, [("1706.03762.pdf", prose)])
+    assert matched == {} and unmatched == ["1706.03762.pdf"]
+    # same for an unnumbered file
+    matched, _, unmatched = match_uploaded_references(REFS, [("paper.pdf", prose)])
+    assert matched == {} and unmatched == ["paper.pdf"]
