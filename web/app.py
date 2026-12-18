@@ -87,6 +87,21 @@ async def about(request: Request):
     return templates.TemplateResponse(request=request, name="about.html")
 
 
+_UPLOAD_CHUNK_BYTES = 1024 * 1024
+_DEFAULT_MAX_UPLOAD_BYTES = 26214400
+
+
+def _max_upload_bytes() -> int:
+    """Configured upload cap. A missing, unparsable or nonpositive value falls
+    back to the default rather than failing the request with a ValueError."""
+    raw = os.getenv("HVE_MAX_UPLOAD_BYTES", str(_DEFAULT_MAX_UPLOAD_BYTES))
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return _DEFAULT_MAX_UPLOAD_BYTES
+    return value if value > 0 else _DEFAULT_MAX_UPLOAD_BYTES
+
+
 @app.post("/verify")
 async def verify_document(
     request: Request,
@@ -115,12 +130,25 @@ async def verify_document(
         )
 
     # L24: enforce a max upload size to prevent abuse. Default 25 MB.
-    max_bytes = int(os.getenv("HVE_MAX_UPLOAD_BYTES", "26214400"))
-    content_bytes = await file.read()
-    if len(content_bytes) > max_bytes:
+    # Read in chunks and stop at the limit: reading the whole upload first let a
+    # large file fill memory before it was rejected.
+    max_bytes = _max_upload_bytes()
+    content_bytes = bytearray()
+    while True:
+        chunk = await file.read(_UPLOAD_CHUNK_BYTES)
+        if not chunk:
+            break
+        content_bytes.extend(chunk)
+        if len(content_bytes) > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File too large (over {max_bytes} bytes; max {max_bytes})",
+            )
+    content_bytes = bytes(content_bytes)
+    if not content_bytes.strip():
         raise HTTPException(
-            status_code=413,
-            detail=f"File too large ({len(content_bytes)} bytes; max {max_bytes})",
+            status_code=400,
+            detail="The uploaded file is empty. Upload a paper with text or citations.",
         )
     filename = file.filename or "uploaded_file"
     suffix = Path(filename).suffix.lower()
