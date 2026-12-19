@@ -30,7 +30,7 @@ def test_nan_header_still_allows_last_permitted_attempt(monkeypatch):
     def sleep(delay):
         if not math.isfinite(delay):raise ValueError('invalid sleep duration')
         sleeps.append(delay)
-    monkeypatch.setattr(cr.requests,'get',get);monkeypatch.setattr(cr._time,'sleep',sleep)
+    monkeypatch.setattr(cr,'public_get',get);monkeypatch.setattr(cr._time,'sleep',sleep)
     assert cr._get_with_backoff('https://fixture.invalid').status_code==200
     assert len(calls)==2
     assert sleeps==[0.6]

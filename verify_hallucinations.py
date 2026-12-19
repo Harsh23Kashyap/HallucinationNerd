@@ -66,14 +66,19 @@ except ImportError:
 
 # ─── Reference Parsing ──────────────────────────────────────────────────────
 
-def parse_reference(article: dict) -> str:
+def parse_reference(article: dict, allow_local_path: bool = True) -> str:
     """
     Extract text content from a reference. Supports:
     - Pre-extracted text (in 'content' field)
     - PDF files (via 'path' field)
     - Web pages (via 'url' field)
     - Plain text files (via 'path' field)
-    
+
+    `allow_local_path=False` is for references that arrived in an uploaded
+    document: their 'path' would name a file on the server, not the
+    uploader's machine, so it must never be read. The local CLI keeps the
+    documented path feature.
+
     Returns the text content of the reference.
     """
     # If content already provided, use it
@@ -82,7 +87,7 @@ def parse_reference(article: dict) -> str:
     
     # Try loading from file path
     path = article.get("path", "")
-    if path and os.path.exists(path):
+    if allow_local_path and path and os.path.exists(path):
         ext = Path(path).suffix.lower()
         
         if ext == ".pdf":
@@ -129,11 +134,10 @@ def _parse_pdf(path: str) -> str:
 def _fetch_url(url: str) -> str:
     """Fetch and extract text from a web page."""
     try:
-        import requests
-        from bs4 import BeautifulSoup
-        
+        from web.public_http import get as public_get
+
         headers = {"User-Agent": "Mozilla/5.0 HVE/1.0"}
-        resp = requests.get(url, headers=headers, timeout=15)
+        resp = public_get(url, headers=headers, timeout=15)
         resp.raise_for_status()
         return _extract_text_from_html(resp.text)
     except ImportError:
@@ -162,11 +166,11 @@ def _extract_text_from_html(html: str) -> str:
         return re.sub(r"\s+", " ", text).strip()[:15000]
 
 
-def prepare_references(articles: list) -> list:
+def prepare_references(articles: list, allow_local_path: bool = True) -> list:
     """Parse all references, populating 'content' field for each."""
     for article in articles:
         if not article.get("content") or len(article.get("content", "").strip()) < 20:
-            article["content"] = parse_reference(article)
+            article["content"] = parse_reference(article, allow_local_path=allow_local_path)
     return articles
 
 
@@ -691,7 +695,8 @@ def search_pubmed(query: str, max_results: int = 3) -> list:
     }
 
     try:
-        resp = requests.get(search_url, params=params, timeout=15)
+        from web.public_http import get as public_get
+        resp = public_get(search_url, params=params, timeout=15)
         data = resp.json()
         ids = data.get("esearchresult", {}).get("idlist", [])
     except Exception:
@@ -709,7 +714,8 @@ def search_pubmed(query: str, max_results: int = 3) -> list:
     }
 
     try:
-        resp = requests.get(fetch_url, params=params, timeout=15)
+        from web.public_http import get as public_get
+        resp = public_get(fetch_url, params=params, timeout=15)
         # M9 fix: use ElementTree to handle nested tags and CDATA
         # correctly. The previous regex approach broke on PubMed XML
         # where abstract sections can be split or have inner markup.
@@ -1189,7 +1195,7 @@ def verify_claim_per_ref(
     return result
 
 
-def verify_citations_for_question(entry: dict, search_backup: bool = False, n_votes: int = 1, single_claim: bool = False, per_ref: bool = False) -> list:
+def verify_citations_for_question(entry: dict, search_backup: bool = False, n_votes: int = 1, single_claim: bool = False, per_ref: bool = False, allow_local_path: bool = True) -> list:
     """Run full citation verification for one Q&A entry.
 
     If single_claim=True, the entire synopsis is treated as one atomic claim
@@ -1214,7 +1220,7 @@ def verify_citations_for_question(entry: dict, search_backup: bool = False, n_vo
     articles = entry.get("retrieved_articles", entry.get("citations_obj", []))
 
     # Parse references (PDF, web, etc.) if content not already provided
-    articles = prepare_references(articles)
+    articles = prepare_references(articles, allow_local_path=allow_local_path)
 
     if not synopsis:
         print(f"  [{question_id}] No synopsis found, skipping")

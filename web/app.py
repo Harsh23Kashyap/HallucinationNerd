@@ -635,7 +635,9 @@ def _verify_structured_input(data: list) -> dict:
     all_results = []
     for entry in data:
         try:
-            results = verify_citations_for_question(entry, single_claim=True)
+            # Uploaded entries must not name files on this server by path.
+            results = verify_citations_for_question(entry, single_claim=True,
+                                                    allow_local_path=False)
             if results:
                 for r in results:
                     # Handle both dataclass objects and dicts
