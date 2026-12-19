@@ -28,11 +28,16 @@ def web(monkeypatch):
 
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     monkeypatch.delenv("HVE_MAX_UPLOAD_BYTES", raising=False)
+    # Current main also gates /verify on the local/private/offline LLM
+    # configuration; clear it so the key above is the configuration under test.
+    for name in ("HVE_PRIVATE", "HVE_OFFLINE", "HVE_LLM_BASE_URL", "HVE_LLM_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
     web_app._rate_buckets.clear()
 
     calls = []
 
-    def fake_run(file_path, filename, suffix, source_type, databases=None, custom_database=""):
+    def fake_run(file_path, filename, suffix, source_type, databases=None, custom_database="", *args, **kwargs):
+        # *args: current main also passes patient_wait and uploaded_refs.
         calls.append({"filename": filename, "suffix": suffix, "size": os.path.getsize(file_path)})
         return {"verdicts": [], "claims": []}
 
@@ -177,4 +182,7 @@ def test_a_missing_api_key_is_still_a_500(web, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     response = _upload(web["client"], b"A cited claim [1].\n\n[1] A. Author. A paper. 2020.\n")
     assert response.status_code == 500
-    assert "API key" in response.json()["detail"]
+    detail = response.json()["detail"]
+    # Older wording said "no API key"; current main names OPENAI_API_KEY
+    # through llm_config_error(). Either way it is a configuration 500.
+    assert "API key" in detail or "OPENAI_API_KEY" in detail
