@@ -252,22 +252,26 @@ def extract_cited_claims_from_text(text: str, max_claims: int = 200) -> List[dic
         # Parse citation numbers
         cited_refs = []
         for match in matches:
-            # Handle ranges like "1-3" -> [1,2,3]
-            if '-' in match:
-                parts = match.split('-')
-                try:
-                    start, end = int(parts[0].strip()), int(parts[1].strip())
-                    cited_refs.extend(range(start, end + 1))
-                except ValueError:
-                    pass
-            else:
-                # Handle comma-separated: "1, 2, 3"
-                for num in match.split(','):
-                    num = num.strip()
+            # Each comma-separated part is a number or a range, so mixed
+            # markers like "1, 3-5" keep every reference.
+            for part in match.split(','):
+                part = part.strip()
+                if '-' in part:
+                    bounds = part.split('-')
+                    if len(bounds) != 2:
+                        continue
+                    try:
+                        start, end = int(bounds[0].strip()), int(bounds[1].strip())
+                    except ValueError:
+                        continue
+                    # Cap at a plausible citation number, as below, and
+                    # never materialise the part of a range past the cap:
+                    # "[1-10000]" must not expand to ten thousand refs.
+                    cited_refs.extend(range(start, min(end, 300) + 1))
+                elif part.isdigit() and int(part) <= 300:
                     # Cap at a plausible citation number: brackets like
                     # "656 s [648, 661]" are statistics (IQRs), not citations.
-                    if num.isdigit() and int(num) <= 300:
-                        cited_refs.append(int(num))
+                    cited_refs.append(int(part))
 
         cited_refs.extend(ay_refs)
         if not cited_refs:
