@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HallucinationNerd — Citation Verification</title>
     <meta name="description" content="Citation-level hallucination verification: check whether cited sources actually support the claims attributed to them.">
+    {% if not offline_mode %}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    {% endif %}
     <link rel="stylesheet" href="/static/css/styles.css">
 </head>
 <body>
@@ -49,6 +51,12 @@
                     </div>
                 </div>
 
+{% if private_mode %}
+                <div class="form-section">
+                    <span class="section-label"><span class="num">02</span> Backup search</span>
+                    <p class="section-hint">Private mode is on: the model runs on this computer and backup database search is off, so the document's claims are never sent online.</p>
+                </div>
+{% else %}
                 <div class="form-section">
                     <span class="section-label"><span class="num">02</span> Backup search</span>
                     <p class="section-hint">For claims with no inline citation, look for supporting evidence in these databases.</p>
@@ -72,6 +80,7 @@
                     <input type="text" id="customDatabase" name="custom_database"
                         placeholder="Add your own: search-URL with {query}">
                 </div>
+{% endif %}
 
                 <div class="form-section">
                     <span class="section-label"><span class="num">03</span> Upload document</span>
@@ -83,6 +92,16 @@
                         <span class="kinds">PDF · HTML · JSON · TXT · MD</span>
                         <input type="file" id="fileInput" name="file" accept=".pdf,.html,.htm,.json,.txt,.md" class="hidden">
                     </div>
+                </div>
+
+                <div class="form-section">
+                    <span class="section-label"><span class="num">04</span> Reference files (optional)</span>
+                    {% if offline_mode %}
+                    <p class="section-hint">Offline mode is on: nothing is looked up online. Add the cited papers here; a reference without a file cannot be checked.</p>
+                    {% else %}
+                    <p class="section-hint">Add the cited papers to check them without fetching them online. Name a file by its reference number (for example 3.pdf) or it is matched by title.</p>
+                    {% endif %}
+                    <input type="file" id="refInput" name="references" multiple accept=".pdf,.txt,.md">
                 </div>
 
                 <button type="submit" id="submitBtn" class="submit-btn">
@@ -111,6 +130,7 @@
                 <div class="motif" aria-hidden="true">[ <b>&#10003;</b> ]</div>
                 <p class="title">Ready for analysis</p>
                 <p class="sub">Upload a document on the left. Each claim is checked against the source its citation points to.</p>
+                <button type="button" id="tryDemoBtn" class="review-btn demo-btn">Explore a sample report</button>
             </div>
 
             <!-- Loading state -->
@@ -119,6 +139,12 @@
                 <p class="title">Verifying citations...</p>
                 <p class="stage-msg" id="loadingMsg">Extracting text from document...</p>
                 <p class="hint">This can take 1-2 minutes for papers with many citations.</p>
+            </div>
+
+            <div id="retryOffer" class="error-box hidden">
+                <p style="margin:0 0 10px">Some sources are still throttling requests.</p>
+                <button id="patientRetryBtn" type="button" class="primary-btn">I can wait</button>
+                <p class="hint" style="margin:8px 0 0">Try up to 10 more backoff retries.</p>
             </div>
 
             <!-- Summary -->
@@ -151,6 +177,19 @@
                     </details>
 
                 </div>
+            </div>
+
+            <div id="refNotice" class="sample-notice hidden" role="status"></div>
+            <div id="sampleNotice" class="sample-notice hidden" role="status">Sample report - illustrative results, not a live verification. Upload your own document to run an analysis.</div>
+            <div id="reviewTools" class="review-tools hidden">
+                <div class="review-actions">
+                    <button type="button" id="fixFirstBtn" class="review-btn" aria-pressed="false">Fix-first view</button>
+                    <button type="button" id="originalOrderBtn" class="review-btn" aria-pressed="true">Document order</button>
+                    <button type="button" id="exportReportBtn" class="review-btn">Download private HTML report</button>
+                </div>
+                <p class="review-hint">Download stays on this device, but the file contains document claims and evidence. Share it only if intended.</p>
+                <p id="reviewHint" class="review-hint">Document order shows claims as they appeared in the input.</p>
+                <details id="sourceMapPanel" class="source-map-panel"><summary>Source map <span id="sourceMapCount"></span></summary><div id="sourceMapGroups"></div></details>
             </div>
 
             <!-- Detailed claims -->

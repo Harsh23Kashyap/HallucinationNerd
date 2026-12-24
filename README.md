@@ -9,6 +9,8 @@ HallucinationNerd is a collaborative research project that checks whether cited 
 - **Vishnu Chennur** - Downingtown STEM Academy, Downingtown, PA, USA
 - **Dennis Shasha** - Department of Computer Science, New York University, New York, USA
 
+**Live site:** [hallucinationnerd.org/about.html](https://hallucinationnerd.org/about.html) 
+
 **A citation-level hallucination verification engine for synopsis-generating systems.**
 
 HallucinationNerd checks whether cited sources actually support the claims attributed to them. Given any text with inline citations — a RAG synopsis, a research paper's Related Work, or an agentic system's report — it verifies each (claim, source) pair and returns a per-claim conclusion (verified correct, verified incorrect, cited article does not exist, or unknown) with evidence pointers.
@@ -52,10 +54,50 @@ Optional, for PDF and web-page source support:
 pip install pymupdf beautifulsoup4 requests
 ```
 
-Requires an OpenAI API key in `.env`:
+By default it uses OpenAI, with an API key in `.env`:
 ```
 OPENAI_API_KEY=your-key-here
 ```
+
+### Running privately, with a model on your own computer
+
+Any OpenAI-compatible server works. With [Ollama](https://ollama.com):
+
+```bash
+ollama pull qwen2.5:14b
+OLLAMA_HOST=127.0.0.1:11434 ollama serve
+```
+
+Then set, in `.env` or the environment:
+```
+HVE_PRIVATE=1
+HVE_LLM_BASE_URL=http://127.0.0.1:11434/v1
+VERIFICATION_MODEL=qwen2.5:14b
+```
+
+In private mode the document's text stays on this computer:
+
+- The model must run on this computer. A model address that is not local (127.0.0.1,
+  ::1 or localhost) is refused, and no OpenAI key is needed.
+- Backup search for uncited claims is off, because its query is the claim itself. The web
+  page hides that option and the server refuses it.
+- Cited references are still looked up online (arXiv, Semantic Scholar, OpenAlex, PubMed,
+  Unpaywall, doi.org) to fetch their text. Only each reference's ID or title is sent, which
+  is public information, not the document's text.
+
+### Fully offline
+
+To look nothing up online at all, also set `HVE_OFFLINE=1` and give the tool the cited papers
+yourself. On the web page, add them under "Reference files". Each file is matched to a
+bibliography entry by a number in its name (`3.pdf`, `[3] Smith.pdf`, `ref3.pdf`) or, for an
+unnumbered file, by finding the full entry title at the start of the file. A reference with no file is
+reported as not checked. Duplicate files for one entry and ambiguous titles are left unmatched.
+Offline mode skips the optional NLI pre-filter so it cannot download model weights, and uses
+system fonts on Home and About. Without `HVE_OFFLINE`, uploaded files are used first and the other
+references are fetched online as usual.
+
+A local model can judge claims differently from a hosted one; check it on the benchmark
+below before relying on it.
 
 ## Usage
 
