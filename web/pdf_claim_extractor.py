@@ -78,7 +78,7 @@ def extract_uncited_claims_from_text(text: str, max_claims: int = 25) -> List[di
     flooding results with every sentence of a long document.
     """
     ref_start = _find_references_start(text)
-    body = text[:ref_start] if ref_start else text
+    body = text[:ref_start]
 
     sentence_splitter = re.compile(r'(?<=[.!?])\s+(?=[A-Z])')
     sentences = sentence_splitter.split(body)
@@ -195,7 +195,7 @@ def extract_cited_claims_from_text(text: str, max_claims: int = 200) -> List[dic
     """
     # Find the main body (skip references section at the end)
     ref_start = _find_references_start(text)
-    body = text[:ref_start] if ref_start else text
+    body = text[:ref_start]
 
     # Reunite sentences fragmented across newlines. HTML extraction with
     # strip=True puts every text node on its own line, and PDF extraction wraps
@@ -346,16 +346,21 @@ def _extract_clause_around_citation(text: str, cite_pattern) -> str:
 
 
 def _find_references_start(text: str) -> int:
-    """Find where the References/Bibliography section starts."""
-    patterns = [
-        r'\n\s*References?\s*\n',
-        r'\n\s*REFERENCES?\s*\n',
-        r'\n\s*Bibliography\s*\n',
-    ]
-    for p in patterns:
-        match = re.search(p, text)
-        if match:
-            return match.start()
+    """Find where the References/Bibliography section starts.
+
+    Same heading forms as citation_resolver._extract_reference_section:
+    an optional section number ("7. References") and trailing colon are
+    common in extracted PDFs, and the heading must be the whole line so
+    prose mentioning references never truncates the body.
+    """
+    match = re.search(
+        r'(?:^|\n)\s*(?:\d+(?:\.\d+)*\.?\s+)?'
+        r'(?:references?|bibliography|works cited|literature cited|reference list)'
+        r'(?:\s+and\s+notes)?\s*[:.]?\s*\n',
+        text, re.IGNORECASE,
+    )
+    if match:
+        return match.start()
 
     # Fallback: find last occurrence of [1] at start of line (typical bib entry)
     matches = list(re.finditer(r'\n\s*\[1\]\s+[A-Z]', text))

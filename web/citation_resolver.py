@@ -176,19 +176,20 @@ def _truncate_post_bib(section: str) -> str:
 
 def _extract_reference_section(text: str) -> Optional[str]:
     """Extract the references/bibliography section from document text."""
-    # Common section headers
-    patterns = [
-        r'(?:^|\n)\s*References?\s*\n',
-        r'(?:^|\n)\s*REFERENCES?\s*\n',
-        r'(?:^|\n)\s*Bibliography\s*\n',
-        r'(?:^|\n)\s*BIBLIOGRAPHY\s*\n',
-        r'(?:^|\n)\s*Works Cited\s*\n',
-    ]
-
-    for pattern in patterns:
-        match = re.search(pattern, text)
-        if match:
-            return _truncate_post_bib(text[match.end():])
+    # Common section headers. PDF extraction often keeps the section number
+    # ("7. References", "7.1 References") or a trailing colon
+    # ("References:"); Science style is "References and Notes". The heading
+    # must be the whole line, so prose like "7 references were excluded"
+    # never matches. Without this, an author-year bibliography under such a
+    # heading parsed as no references at all (there is no "[1]" fallback).
+    match = re.search(
+        r'(?:^|\n)\s*(?:\d+(?:\.\d+)*\.?\s+)?'
+        r'(?:references?|bibliography|works cited|literature cited|reference list)'
+        r'(?:\s+and\s+notes)?\s*[:.]?\s*\n',
+        text, re.IGNORECASE,
+    )
+    if match:
+        return _truncate_post_bib(text[match.end():])
 
     # Fallback: look for the last section that starts with [1] or 1.
     match = re.search(r'\n\s*\[1\]\s+\w', text)
