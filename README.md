@@ -148,6 +148,14 @@ Sources can be pre-extracted text (`content`), URLs to fetch (`url`), or PDF/tex
 - `samefield_*` — same-field (in-field), 196 pairs (100 correct + 96 incorrect)
 
 ```bash
+# Score a verdict file against a benchmark: accuracy / precision / recall / F1,
+# with UNVERIFIABLE excluded from scoring as in the paper. Works on this
+# tool's own citation_verification.jsonl and on any other system's JSON/JSONL
+# rows of {question_id, verdict} or {question_id, is_hallucination}.
+python verify_hallucinations.py --input datasets/crosscat_input.json --output-dir results/ --task citation --single-claim
+python score_benchmark.py results/citation_verification.jsonl --benchmark crosscat
+python score_benchmark.py my_tool_preds.jsonl --benchmark samefield --json
+
 # Score any NLI/LLM system against a benchmark (edit the tool call inside)
 python benchmark_template.py
 
