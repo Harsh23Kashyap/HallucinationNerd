@@ -129,26 +129,6 @@ python verify_hallucinations.py --input data.json --output-dir results/ --task c
 
 Sources can be pre-extracted text (`content`), URLs to fetch (`url`), or PDF/text file paths (`path`).
 
-## Audit a BibTeX bibliography first
-
-A bibliography can be broken before any claim is checked: the same paper
-under two keys, a mistyped DOI, a key the paper cites that the `.bib`
-never defines. Those surface downstream as `UNVERIFIABLE` verdicts that
-look like the source's fault. `bibtex_audit.py` finds them first,
-offline (standard library only, nothing is fetched):
-
-```bash
-python bibtex_audit.py refs.bib                  # duplicates, missing/malformed fields
-python bibtex_audit.py refs.bib --tex paper.tex  # + cited-but-missing / present-but-uncited keys
-python bibtex_audit.py refs.bib --json           # machine-readable; exit 1 on any finding
-python bibtex_audit.py refs.bib --export-articles > articles.json
-```
-
-`--export-articles` prints the entries in the `retrieved_articles`
-shape above (`id` = citation key, title, and a DOI/arXiv/URL link when
-the entry carries one), so a `.bib` file can seed a verification run
-without hand-copying references.
-
 ## Verdict Taxonomy
 
 | Verdict | Meaning |
@@ -184,6 +164,17 @@ python run_competitors_v100.py v100_samefield
 ```bash
 python statistical_tests/Diff2MeanSig.py    # permutation test (p-value)
 python statistical_tests/Diff2MeanConf.py   # bootstrap confidence interval
+```
+
+## Verdict report
+
+Aggregate a file of per-claim verdicts (the shape `verify_hallucinations.py`
+produces) into counts, supported rate, a per-reference breakdown, and the
+flagged claims to re-check first, offline:
+
+```bash
+python verdict_report.py verdicts.json          # Markdown
+python verdict_report.py verdicts.json --json   # exit 1 if any claim flagged
 ```
 
 ## Citation
